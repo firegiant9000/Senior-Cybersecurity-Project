@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 from typing import Any
 
@@ -406,6 +407,45 @@ def _ground_citations(summary: StructuredSummary, allowed_ids: set[str]) -> Stru
     return summary.model_copy(update={"notable_risks": kept})
 
 
+_FINDING_ID_TAG = re.compile(r"[ \t]*\(Finding [0-9a-f]{12}\)(?![0-9a-zA-Z])")
+
+
+def _strip_id_tags(text: str) -> tuple[str, int]:
+    """Remove "(Finding <12 hex>)" tags and the whitespace before them.
+
+    Text without a tag is returned unchanged. Returns (text, tags removed).
+    """
+    cleaned, n = _FINDING_ID_TAG.subn("", text)
+    if n:
+        cleaned = cleaned.lstrip(" \t")
+    return cleaned, n
+
+
+def _strip_finding_ids(summary: StructuredSummary) -> StructuredSummary:
+    """Remove finding-id tags from notable_risks[].context and next_steps[].action/rationale.
+
+    Citations (finding_ids) are untouched. Logs only a count.
+    """
+    total = 0
+    risks = []
+    for r in summary.notable_risks:
+        context, n = _strip_id_tags(r.context)
+        total += n
+        risks.append(r.model_copy(update={"context": context}) if n else r)
+    steps = []
+    for s in summary.next_steps:
+        action, na = _strip_id_tags(s.action)
+        rationale, nr = _strip_id_tags(s.rationale)
+        total += na + nr
+        steps.append(
+            s.model_copy(update={"action": action, "rationale": rationale}) if na or nr else s
+        )
+    if not total:
+        return summary
+    logger.info("AI summary stripped %d finding id tag(s) from prose", total)
+    return summary.model_copy(update={"notable_risks": risks, "next_steps": steps})
+
+
 def _parse_structured_response(raw: str) -> StructuredSummary | None:
     """Strip markdown fences and parse Gemini JSON into StructuredSummary.
 
@@ -586,7 +626,7 @@ class AISummaryService:
                 parsed = _parse_structured_response(text)
                 if parsed is None:
                     raise GeminiInvalidOutputError("Gemini output failed schema validation")
-                parsed = _ground_citations(parsed, allowed_ids)
+                parsed = _strip_finding_ids(_ground_citations(parsed, allowed_ids))
                 narrative = parsed.narrative
                 ai_generated = True
                 model_used = settings.GEMINI_MODEL
@@ -644,7 +684,7 @@ class AISummaryService:
                     parsed = _parse_structured_response(last_good.output_text)
                 if parsed is not None:
                     # Re-grounded on today's findings: a resolved one drops out.
-                    parsed = _ground_citations(parsed, allowed_ids)
+                    parsed = _strip_finding_ids(_ground_citations(parsed, allowed_ids))
                     narrative = parsed.narrative
                     ai_generated = True
                     status = "stale_cache"
