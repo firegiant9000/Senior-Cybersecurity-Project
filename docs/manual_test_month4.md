@@ -78,10 +78,12 @@ capture screenshots at each numbered step for the trust pack.
 
 10. **Retention sweep.** As an admin, `POST
     /api/v1/organizations/{org}/retention/run`. Confirm the response reports the
-    policy and per-table `deleted` counts (`scan_runs`, `audit_log`, `scan_nonces`).
+    policy and per-table `deleted` counts (`scan_runs`, `audit_log`; `scan_nonces` is always 0 on this
+    per-org route, since nonces are purged only by the cron,
+    `retention.py:135`).
     Seed a `scan_run` older than `SCAN_RUN_RETENTION_DAYS` (default 400,
     `backend/app/services/retention.py:54`, `backend/app/core/config.py:220`)
-    and confirm only it is pruned; runs beyond `MAX_SCAN_RUNS_PER_ORG` (default
+    and confirm it is pruned and newer runs survive; runs beyond `MAX_SCAN_RUNS_PER_ORG` (default
     2000, `config.py:224`) are also dropped, oldest first. (The
     nightly `RETENTION_SWEEP_SCHEDULE` cron runs the same sweep across all orgs.)
 
