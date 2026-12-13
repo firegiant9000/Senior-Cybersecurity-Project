@@ -2,8 +2,10 @@
 
 Unauthenticated. Off unless ENABLE_PUBLIC_READINESS is on, and the question
 routes 404 while the question file is absent. The only thing stored is an
-anonymous per-day count per (version, step) from the events route; nothing about
-a visitor is stored or logged: no answers, no request body.
+anonymous per-day count per (version, step) from the events route. Answers and
+request bodies are neither stored nor logged. The client IP is handled as on every
+request: it appears in request logs and keys the rate limiter (see
+docs/security/privacy.md).
 """
 
 from datetime import UTC, datetime

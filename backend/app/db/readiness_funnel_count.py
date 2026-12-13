@@ -1,4 +1,5 @@
-"""Daily anonymous counters for the public readiness check (#296). Counts only; nothing about a visitor."""
+"""Daily anonymous counters for the public readiness check (#296). Counts only; no visitor data is stored in this table
+(request logs and the rate limiter still see the client IP, per docs/security/privacy.md)."""
 
 from __future__ import annotations
 
