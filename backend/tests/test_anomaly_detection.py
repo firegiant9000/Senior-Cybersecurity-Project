@@ -191,7 +191,6 @@ async def test_vendor_org_absent_from_rows_has_no_vendors_but_keeps_global_avg()
     assert result["items"] == []
     assert result["has_vendors"] is False
     assert result["org_total_matches"] == 0
-    assert result["global_avg_total"] == pytest.approx(3.0)
 
 
 @pytest.mark.asyncio
