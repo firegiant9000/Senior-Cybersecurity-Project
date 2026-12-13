@@ -189,7 +189,41 @@ describe('useThreatIntelData', () => {
     expect(result.current.data.recentKev).toEqual(kev)
   })
 
-  it('aborts the shared signal on unmount and ignores late results', async () => {
+  it('does not apply a stale run that settles after a newer refresh', async () => {
+    const run1 = {
+      timeline: deferred<{ items: unknown[] }>(),
+      kev: deferred<{ items: unknown[] }>(),
+    }
+    const run2 = {
+      timeline: deferred<{ items: unknown[] }>(),
+      kev: deferred<{ items: unknown[] }>(),
+    }
+    fetchNvdTimeline.mockReturnValueOnce(run1.timeline.promise).mockReturnValueOnce(run2.timeline.promise)
+    fetchRecentKev.mockReturnValueOnce(run1.kev.promise).mockReturnValueOnce(run2.kev.promise)
+
+    const { result } = renderHook(() => useThreatIntelData())
+    act(() => result.current.refresh())
+    expect(fetchNvdTimeline).toHaveBeenCalledTimes(2)
+
+    await act(async () => {
+      run2.timeline.resolve({ items: [{ month: 'B', count: 2 }] })
+      run2.kev.resolve({ items: [{ cveId: 'CVE-B' }] })
+    })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(result.current.data.nvdTimeline).toEqual([{ month: 'B', count: 2 }])
+
+    await act(async () => {
+      run1.timeline.resolve({ items: [{ month: 'A', count: 1 }] })
+      run1.kev.reject(new Error('stale failure'))
+    })
+
+    expect(result.current.data.nvdTimeline).toEqual([{ month: 'B', count: 2 }])
+    expect(result.current.data.recentKev).toEqual([{ cveId: 'CVE-B' }])
+    expect(result.current.errors).toEqual([])
+    expect(result.current.loading).toBe(false)
+  })
+
+  it('aborts the shared signal on unmount', async () => {
     const d = deferred<{ items: unknown[] }>()
     fetchNvdTimeline.mockReturnValue(d.promise)
 
