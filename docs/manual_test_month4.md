@@ -78,8 +78,11 @@ capture screenshots at each numbered step for the trust pack.
 
 10. **Retention sweep.** As an admin, `POST
     /api/v1/organizations/{org}/retention/run`. Confirm the response reports the
-    policy and per-table `deleted` counts (`scan_runs`, `audit_log`). With >12
-    scan_runs seeded for the org, confirm only the latest 12 survive. (The
+    policy and per-table `deleted` counts (`scan_runs`, `audit_log`, `scan_nonces`).
+    Seed a `scan_run` older than `SCAN_RUN_RETENTION_DAYS` (default 400,
+    `backend/app/services/retention.py:54`, `backend/app/core/config.py:220`)
+    and confirm only it is pruned; runs beyond `MAX_SCAN_RUNS_PER_ORG` (default
+    2000, `config.py:224`) are also dropped, oldest first. (The
     nightly `RETENTION_SWEEP_SCHEDULE` cron runs the same sweep across all orgs.)
 
 ## Pass criteria
@@ -92,4 +95,5 @@ capture screenshots at each numbered step for the trust pack.
 - Rotate honors the 24h grace and is refused (409) for an agent in grace (button hidden in the UI);
   revoke `401`s immediately and covers the whole rotation chain; every
   enroll/rotate/revoke/upload is audited.
-- The retention sweep prunes to 12 scan_runs/org and the 365-day audit window.
+- The retention sweep prunes scan_runs older than 400 days (capped at 2000/org) and audit rows older than the
+  365-day window (`retention.py:54-56`).

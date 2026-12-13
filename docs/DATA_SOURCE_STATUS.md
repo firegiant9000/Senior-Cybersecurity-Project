@@ -71,11 +71,15 @@ data must resolve to the canonical **Public Demo** organisation seeded by
 |---------------------------------------------------|---------------------------------------------|------------------------|
 | Hard-delete org + every tenant-scoped row         | `DELETE /api/v1/organizations/{id}`         | `organization.delete`  |
 | Stream full JSON export of the org's rows         | `GET /api/v1/organizations/{id}/export`     | `organization.export`  |
-| Manual retention sweep (no-op until Month 4)      | `POST /api/v1/organizations/{id}/retention/run` | (none, dry-run)    |
+| Manual retention sweep (live since Month 4; prunes) | `POST /api/v1/organizations/{id}/retention/run` | (none; logged only) |
 
 Both write a row to `audit_log` capturing `actor_user_id`, `org_id`, and
-per-table counts. The retention policy is documented in
-[`backend/app/services/retention.py`](../backend/app/services/retention.py).
+per-table counts (export and delete only; the retention sweep writes no audit
+row). The retention policy is documented in
+[`backend/app/services/retention.py`](../backend/app/services/retention.py)
+and enforced by the sweep in `run_retention_sweep` (same file, line 120);
+the manual route is
+[`data_lifecycle.py`](../backend/app/api/routes/v1/data_lifecycle.py) line 292.
 
 ## Audit checklist (before merging changes to the dashboard)
 
