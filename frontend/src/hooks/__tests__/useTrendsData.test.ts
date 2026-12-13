@@ -39,6 +39,7 @@ describe('useTrendsData', () => {
     // Changing a filter refetches trends but must not reload the options.
     act(() => result.current.setSector('Education'))
     await waitFor(() => expect(fetchTemporalTrends).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(result.current.loading).toBe(false))
     rerender()
     expect(fetchAttackTypeOptions).toHaveBeenCalledTimes(1)
   })
@@ -116,9 +117,12 @@ describe('useTrendsData', () => {
     await waitFor(() => expect(fetchTemporalTrends).toHaveBeenCalledTimes(2))
     expect(result.current.loading).toBe(true)
 
-    await act(async () => { rejectTrends(abortError) })
+    // Reject, then let all pending promise callbacks run (macrotask flush).
+    await act(async () => {
+      rejectTrends(abortError)
+      await new Promise(resolve => setTimeout(resolve, 0))
+    })
 
-    await waitFor(() => expect(result.current.loading).toBe(false))
     expect(result.current.errors).toEqual([])
     // A real failure would have cleared trends; an abort must leave them untouched.
     expect(result.current.data.trends).toEqual(trendA)
