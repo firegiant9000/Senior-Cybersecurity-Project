@@ -22,7 +22,10 @@ D1, D2, D3 = date(2026, 1, 10), date(2026, 1, 11), date(2026, 1, 12)
 
 async def _wipe() -> None:
     async with AsyncSessionLocal() as session:
-        await session.execute(delete(ReadinessFunnelCount))
+        # Only the rows this module seeds (its own days), not the whole table.
+        await session.execute(
+            delete(ReadinessFunnelCount).where(ReadinessFunnelCount.day.between(D1, D3))
+        )
         await session.commit()
 
 
@@ -70,9 +73,12 @@ async def test_admin_reads_counts_in_range(client: AsyncClient, seeded):
 
 
 @pytest.mark.asyncio
-async def test_non_admin_cannot_read_counts(client: AsyncClient, anon_client: AsyncClient, seeded):
+@pytest.mark.parametrize("role", ["member", "viewer"])
+async def test_non_admin_cannot_read_counts(
+    client: AsyncClient, anon_client: AsyncClient, seeded, role: str
+):
     params = {"start": str(D1), "end": str(D3)}
-    _as_role("member")
+    _as_role(role)
     assert (await client.get(URL, params=params)).status_code == 403
     app.dependency_overrides.pop(get_current_user, None)
     assert (await anon_client.get(URL, params=params)).status_code == 401
