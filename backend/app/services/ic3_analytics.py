@@ -10,6 +10,17 @@ from app.db.models import IC3Incident
 logger = logging.getLogger(__name__)
 
 
+def _weighted_avg_loss():
+    """Complaint-weighted average loss: sum(loss) / sum(complaints), NULL if no complaints.
+
+    Matches LossProjectionService; a naive avg() of per-row averages would give
+    low-volume rows the same influence as high-volume ones.
+    """
+    return func.sum(IC3Incident.loss_amount) / func.nullif(
+        func.sum(IC3Incident.complaint_count), 0
+    )
+
+
 class IC3Analytics:
     """Analytics and aggregations for IC3 incident data."""
 
@@ -31,7 +42,7 @@ class IC3Analytics:
         stmt = select(
             IC3Incident.attack_type,
             func.sum(IC3Incident.loss_amount).label("total_loss"),
-            func.avg(IC3Incident.avg_loss_per_incident).label("avg_loss"),
+            _weighted_avg_loss().label("avg_loss"),
             func.sum(IC3Incident.complaint_count).label("complaint_count"),
         ).group_by(IC3Incident.attack_type)
 
@@ -69,7 +80,7 @@ class IC3Analytics:
             IC3Incident.sector,
             func.sum(IC3Incident.complaint_count).label("total_complaints"),
             func.sum(IC3Incident.loss_amount).label("total_loss"),
-            func.avg(IC3Incident.avg_loss_per_incident).label("avg_loss"),
+            _weighted_avg_loss().label("avg_loss"),
         ).group_by(IC3Incident.sector)
 
         if year:
@@ -103,7 +114,7 @@ class IC3Analytics:
             IC3Incident.state,
             func.sum(IC3Incident.complaint_count).label("total_complaints"),
             func.sum(IC3Incident.loss_amount).label("total_loss"),
-            func.avg(IC3Incident.avg_loss_per_incident).label("avg_loss"),
+            _weighted_avg_loss().label("avg_loss"),
         ).group_by(IC3Incident.state)
 
         if year:
@@ -144,7 +155,7 @@ class IC3Analytics:
             IC3Incident.year,
             func.sum(IC3Incident.complaint_count).label("total_complaints"),
             func.sum(IC3Incident.loss_amount).label("total_loss"),
-            func.avg(IC3Incident.avg_loss_per_incident).label("avg_loss"),
+            _weighted_avg_loss().label("avg_loss"),
         ).group_by(IC3Incident.year)
 
         if attack_type:
@@ -185,7 +196,7 @@ class IC3Analytics:
             IC3Incident.attack_type,
             func.sum(IC3Incident.complaint_count).label("total_complaints"),
             func.sum(IC3Incident.loss_amount).label("total_loss"),
-            func.avg(IC3Incident.avg_loss_per_incident).label("avg_loss"),
+            _weighted_avg_loss().label("avg_loss"),
         ).group_by(IC3Incident.sector, IC3Incident.attack_type)
 
         if year:
@@ -219,7 +230,7 @@ class IC3Analytics:
         stmt = select(
             func.sum(IC3Incident.complaint_count).label("total_complaints"),
             func.sum(IC3Incident.loss_amount).label("total_loss"),
-            func.avg(IC3Incident.avg_loss_per_incident).label("avg_loss"),
+            _weighted_avg_loss().label("avg_loss"),
             func.count(func.distinct(IC3Incident.attack_type)).label("attack_type_count"),
             func.count(func.distinct(IC3Incident.sector)).label("sector_count"),
             func.count(func.distinct(IC3Incident.state)).label("state_count"),
