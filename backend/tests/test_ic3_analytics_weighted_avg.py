@@ -19,7 +19,8 @@ METHODS = [
 
 WEIGHTED = re.compile(
     r"sum\(ic3_incidents\.loss_amount\)\s*/\s*"
-    r"nullif\(sum\(ic3_incidents\.complaint_count\),\s*0\)\s+AS avg_loss",
+    r"(?:CAST\()?nullif\(sum\(ic3_incidents\.complaint_count\),\s*%\(nullif_1\)s\)"
+    r"(?:\s+AS NUMERIC\))?\s+AS avg_loss",
     re.IGNORECASE,
 )
 
@@ -33,18 +34,20 @@ def _make_db(rows):
     return db
 
 
-def _compiled(db) -> str:
+def _compiled(db):
     stmt = db.execute.call_args.args[0]
-    return str(stmt.compile(dialect=postgresql.dialect()))
+    return stmt.compile(dialect=postgresql.dialect())
 
 
 @pytest.mark.parametrize("method", METHODS)
 async def test_avg_loss_is_complaint_weighted(method):
-    db = _make_db([("x", 1, 2, 3, 4, 5, 6)])
+    db = _make_db([(2024, 2024, 2, 3, 4, 5)])
     await getattr(IC3Analytics(db), method)()
 
-    sql = _compiled(db)
+    compiled = _compiled(db)
+    sql = str(compiled)
     assert WEIGHTED.search(sql), sql
+    assert compiled.params["nullif_1"] == 0
     assert "avg(" not in sql.lower(), sql
 
 
