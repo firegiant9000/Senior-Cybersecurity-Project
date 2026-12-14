@@ -64,6 +64,8 @@ export default function CheckPage() {
     headingRef.current = el;
   };
   const lastFocusKey = useRef<string | null>(null);
+  const loadingQuiz = useRef(false);
+  const answeredSent = useRef(new Set<string>());
 
   const version = questions?.version ?? DEFAULT_QUESTIONS_VERSION;
 
@@ -76,6 +78,7 @@ export default function CheckPage() {
 
   // Move focus to the new screen's heading (the question on each quiz step).
   let focusKey: string = step;
+  if (step === "domain") focusKey = `domain-${domainPhase === "loading" ? "idle" : domainPhase}`;
   if (step === "quiz") focusKey = quizPhase === "ready" ? `q${index}` : `quiz-${quizPhase}`;
   if (step === "result") focusKey = `result-${scorePhase}`;
   useEffect(() => {
@@ -86,11 +89,13 @@ export default function CheckPage() {
   }, [focusKey]);
 
   async function loadQuiz() {
+    if (loadingQuiz.current) return;
     setStep("quiz");
     if (questions) {
       setQuizPhase("ready");
       return;
     }
+    loadingQuiz.current = true;
     setQuizPhase("loading");
     try {
       const loaded = await getQuestions();
@@ -101,6 +106,8 @@ export default function CheckPage() {
     } catch (err) {
       const kind = errorKind(err);
       setQuizPhase(kind === "not_found" ? "not_found" : kind === "rate_limited" ? "rate_limited" : "error");
+    } finally {
+      loadingQuiz.current = false;
     }
   }
 
@@ -141,7 +148,10 @@ export default function CheckPage() {
   function onNext() {
     if (!questions) return;
     const question = questions.questions[index];
-    track(questions.version, `question_answered:${question.id}`);
+    if (!answeredSent.current.has(question.id)) {
+      answeredSent.current.add(question.id);
+      track(questions.version, `question_answered:${question.id}`);
+    }
     if (index + 1 < questions.questions.length) {
       setIndex(index + 1);
     } else {

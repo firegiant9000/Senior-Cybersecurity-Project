@@ -275,4 +275,82 @@ describe("CheckPage", () => {
     expect(setItem).not.toHaveBeenCalled();
     setItem.mockRestore();
   });
+
+  it("sends question_answered once per question even after Back", async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: /skip/i }));
+    await screen.findByText("1 of 2");
+    fireEvent.click(screen.getByRole("radio", { name: /^no$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /next/i }));
+    await screen.findByText("2 of 2");
+    fireEvent.click(screen.getByRole("button", { name: /back/i }));
+    await screen.findByText("1 of 2");
+    fireEvent.click(screen.getByRole("button", { name: /next/i }));
+    await screen.findByText("2 of 2");
+    await waitFor(() => expect(sendFunnelEvent).toHaveBeenCalledWith("v1", "question_answered:mfa"));
+    const sent = sendFunnelEvent.mock.calls.filter(([, s]) => s === "question_answered:mfa");
+    expect(sent).toHaveLength(1);
+  });
+
+  it("moves focus to the heading when a domain error or result appears", async () => {
+    checkDomain.mockRejectedValueOnce(apiError("invalid_domain"));
+    renderPage();
+    checkDomainWith("bad");
+    await screen.findByRole("alert");
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: /check your email domain/i })).toHaveFocus(),
+    );
+  });
+
+  it("moves focus to the heading after Try another domain", async () => {
+    checkDomain.mockResolvedValue({
+      status: "domain_not_found",
+      spf_found: null,
+      dmarc_found: null,
+      dmarc_policy: null,
+      rating: null,
+      explanation: "We could not find that domain.",
+    });
+    renderPage();
+    checkDomainWith("nope.example");
+    const another = await screen.findByRole("button", { name: /try another domain/i });
+    const heading = screen.getByRole("heading", { name: /check your email domain/i });
+    heading.blur();
+    expect(heading).not.toHaveFocus();
+    fireEvent.click(another);
+    await waitFor(() => expect(heading).toHaveFocus());
+  });
+
+  it("ignores a second Skip click while the questions are loading", async () => {
+    getQuestions.mockReturnValue(new Promise(() => {}));
+    renderPage();
+    const skip = screen.getByRole("button", { name: /skip/i });
+    fireEvent.click(skip);
+    fireEvent.click(skip);
+    expect(getQuestions).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("readiness client requests", () => {
+  it("send no Authorization header and no credentials option", async () => {
+    const actual = await vi.importActual<typeof import("../api/readiness")>("../api/readiness");
+    const fetchStub = vi.fn(
+      async () => new Response(JSON.stringify({ version: "v1", questions: [] }), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchStub);
+    try {
+      await actual.getQuestions();
+      await actual.scoreAnswers("v1", {});
+      await actual.sendFunnelEvent("v1", "quiz_started");
+      await actual.checkDomain("example.com");
+      expect(fetchStub).toHaveBeenCalledTimes(4);
+      for (const call of fetchStub.mock.calls) {
+        const init = ((call as unknown[])[1] ?? {}) as { headers?: Record<string, string>; credentials?: string };
+        expect(Object.keys(init.headers ?? {}).map((k) => k.toLowerCase())).not.toContain("authorization");
+        expect(init.credentials).toBeUndefined();
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
