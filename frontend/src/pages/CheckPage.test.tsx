@@ -384,7 +384,7 @@ describe("readiness client requests", () => {
       expect(fetchStub).toHaveBeenCalledTimes(4);
       for (const call of fetchStub.mock.calls) {
         const init = ((call as unknown[])[1] ?? {}) as { headers?: Record<string, string>; credentials?: string };
-        expect(new Headers(init.headers).has("authorization")).toBe(false);
+        expect(new window.Headers(init.headers).has("authorization")).toBe(false);
         expect(init.credentials).toBeUndefined();
       }
     } finally {
