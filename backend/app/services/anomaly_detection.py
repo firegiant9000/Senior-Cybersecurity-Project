@@ -112,8 +112,8 @@ class AnomalyDetectionService:
     async def get_trend_anomalies(self, threshold_pct: float = 0.5) -> list[dict]:
         """Detect year-over-year spikes in IC3 sector totals.
 
-        Flags sectors where complaint_count or loss_amount changed by more
-        than `threshold_pct` (e.g. 0.5 = 50%) between consecutive years.
+        Flags sectors where complaint_count or loss_amount changed by at
+        least `threshold_pct` (e.g. 0.5 = 50%) between consecutive years.
         """
         from app.db.models import IC3Incident
 

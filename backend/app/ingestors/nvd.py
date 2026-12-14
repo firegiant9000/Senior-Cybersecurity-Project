@@ -334,7 +334,7 @@ def _normalize_nvd_cve(  # noqa: C901
     - Severity is normalized to known labels or None
     - Published date is parsed to ISO format or None
     """
-    cve_id = cve_data.get("id", "").strip().upper()
+    cve_id = (cve_data.get("id") or "").strip().upper()
     if not cve_id:
         logger.warning("CVE record missing ID; skipping")
         return None
@@ -364,7 +364,8 @@ def _normalize_nvd_cve(  # noqa: C901
             if cvss_data_list:
                 cvss_obj = cvss_data_list[0].get("cvssData", {})
                 raw_score = cvss_obj.get("baseScore")
-                raw_severity = cvss_obj.get("baseSeverity")
+                # v2 keeps baseSeverity on the metric entry, not inside cvssData.
+                raw_severity = cvss_obj.get("baseSeverity") or cvss_data_list[0].get("baseSeverity")
 
                 # Normalize score to [0.0, 10.0]
                 if raw_score is not None:

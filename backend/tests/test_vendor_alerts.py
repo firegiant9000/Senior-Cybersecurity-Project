@@ -178,6 +178,31 @@ async def test_no_match_returns_empty_items_and_unmatched_list():
     assert result.reason == "no_matches"
 
 
+@pytest.mark.asyncio
+async def test_alias_matched_vendor_is_not_listed_as_unmatched():
+    session = _mock_session()
+    session.execute = AsyncMock(
+        side_effect=[
+            _count_result(2),  # vendor count
+            _rows_result([]),  # exact pass: none
+            _rows_result([("AWS",), ("UnknownVendor",)]),  # all vendor names
+            _rows_result([_exact_row(vendor_name="AWS")]),  # alias pass, AWS only
+        ]
+    )
+
+    svc = VendorAlertService(session)
+    with (
+        patch("app.services.vendor_alerts.fire_and_forget_normalization_log"),
+        patch.object(svc, "_run_fuzzy_pass", new=AsyncMock(return_value=[])),
+        patch.object(svc, "_fetch_other_alerts", new=AsyncMock(return_value=[])),
+        patch.object(svc, "_last_kev_ingest", new=AsyncMock(return_value=None)),
+    ):
+        result = await svc.get_alerts(org_id=1)
+
+    assert [i.vendor_name for i in result.items] == ["AWS"]
+    assert result.unmatched_vendors == ["UnknownVendor"]
+
+
 # ---------------------------------------------------------------------------
 # Fuzzy match logs to normalization_log
 # ---------------------------------------------------------------------------
