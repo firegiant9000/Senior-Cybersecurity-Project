@@ -283,7 +283,7 @@ _COMMON_DKIM_SELECTORS = ["default", "google", "mail", "selector1", "selector2",
 
 def txt_record_text(rdata) -> str:  # noqa: ANN001 - dnspython rdata, untyped
     """Join the character-strings of one TXT rdata into a single str."""
-    return "".join(s.decode() if isinstance(s, bytes) else s for s in rdata.strings)
+    return "".join(s.decode(errors="replace") if isinstance(s, bytes) else s for s in rdata.strings)
 
 
 def dmarc_policy_from_record(txt: str) -> str | None:
