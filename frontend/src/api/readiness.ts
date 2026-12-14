@@ -1,6 +1,10 @@
 // Public (logged-out) readiness client: domain check, quiz questions, scoring and
 // anonymous funnel events. These calls never send an auth token.
-import { API_BASE_URL } from "./fetchWithAuth";
+// The base URL mirrors fetchWithAuth.ts but does not import it, so this module pulls in
+// no Firebase/auth code and stays usable on the logged-out routes.
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL ||
+  `${window.location.protocol}//${window.location.hostname}:8000`;
 
 const PUBLIC_BASE = `${API_BASE_URL}/api/v1/public`;
 

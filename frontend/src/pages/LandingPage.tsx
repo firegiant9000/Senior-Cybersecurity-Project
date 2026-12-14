@@ -110,6 +110,7 @@ const LandingPage: React.FC = () => {
         <div className="landing-hero-ctas">
           <Link to="/signup" className="landing-cta-primary">Get Started</Link>
           <Link to="/login" className="landing-cta-secondary">Sign In</Link>
+          <Link to="/check" className="landing-cta-secondary">Check your readiness</Link>
         </div>
       </div>
     </section>

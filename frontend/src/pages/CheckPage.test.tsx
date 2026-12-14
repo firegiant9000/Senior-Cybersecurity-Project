@@ -267,7 +267,7 @@ describe("CheckPage", () => {
   });
 
   it("keeps answers out of web storage", async () => {
-    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    const setItem = vi.spyOn(window.Storage.prototype, "setItem");
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: /skip/i }));
     await screen.findByText("1 of 2");

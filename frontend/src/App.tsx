@@ -2,6 +2,7 @@ import { lazy } from "react";
 import { Routes, Route, Navigate } from "react-router";
 import LoginPage from "./pages/LoginPage.tsx";
 import LandingPage from "./pages/LandingPage.tsx";
+import CheckPage from "./pages/CheckPage.tsx";
 import SettingsLayout from "./pages/settings/SettingsLayout.tsx";
 import {
   AccountPage,
@@ -57,6 +58,7 @@ function App() {
       <Route path="/" element={<RootRoute />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<LoginPage defaultSignUp={true} />} />
+      <Route path="/check" element={<CheckPage />} />
       <Route
         element={
           <ProtectedRoute requireOrg={false}>
