@@ -1,4 +1,4 @@
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import CheckPage from "./CheckPage";
@@ -322,12 +322,50 @@ describe("CheckPage", () => {
   });
 
   it("ignores a second Skip click while the questions are loading", async () => {
-    getQuestions.mockReturnValue(new Promise(() => {}));
     renderPage();
     const skip = screen.getByRole("button", { name: /skip/i });
-    fireEvent.click(skip);
-    fireEvent.click(skip);
+    // Both clicks land before React re-renders, so the button is still attached.
+    act(() => {
+      skip.click();
+      skip.click();
+    });
+    await screen.findByText("1 of 2");
     expect(getQuestions).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(sendFunnelEvent).toHaveBeenCalledWith("v1", "quiz_started"));
+    expect(sendFunnelEvent.mock.calls.filter(([, s]) => s === "quiz_started")).toHaveLength(1);
+  });
+
+  it("sends question_answered again after a restarted attempt", async () => {
+    scoreAnswers.mockRejectedValue(apiError("unavailable"));
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: /skip/i }));
+    await screen.findByText("1 of 2");
+    fireEvent.click(screen.getByRole("radio", { name: /^yes$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /next/i }));
+    await screen.findByText("2 of 2");
+    fireEvent.click(screen.getByRole("radio", { name: /^yes$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /see my result/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /back to the questions/i }));
+    await screen.findByText("1 of 2");
+    fireEvent.click(screen.getByRole("radio", { name: /^yes$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /next/i }));
+    await waitFor(() =>
+      expect(sendFunnelEvent.mock.calls.filter(([, s]) => s === "question_answered:mfa")).toHaveLength(2),
+    );
+  });
+
+  it("keeps focus where it is while the domain check is loading", async () => {
+    checkDomain.mockRejectedValueOnce(apiError("invalid_domain"));
+    renderPage();
+    checkDomainWith("bad");
+    await screen.findByRole("alert");
+    checkDomain.mockReturnValue(new Promise(() => {}));
+    const input = screen.getByLabelText(/company domain/i);
+    fireEvent.change(input, { target: { value: "example.com" } });
+    input.focus();
+    fireEvent.click(screen.getByRole("button", { name: /^check$/i }));
+    await screen.findByText(/checking/i);
+    expect(input).toHaveFocus();
   });
 });
 
@@ -346,7 +384,7 @@ describe("readiness client requests", () => {
       expect(fetchStub).toHaveBeenCalledTimes(4);
       for (const call of fetchStub.mock.calls) {
         const init = ((call as unknown[])[1] ?? {}) as { headers?: Record<string, string>; credentials?: string };
-        expect(Object.keys(init.headers ?? {}).map((k) => k.toLowerCase())).not.toContain("authorization");
+        expect(new Headers(init.headers).has("authorization")).toBe(false);
         expect(init.credentials).toBeUndefined();
       }
     } finally {

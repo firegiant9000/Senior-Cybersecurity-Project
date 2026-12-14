@@ -78,11 +78,12 @@ export default function CheckPage() {
 
   // Move focus to the new screen's heading (the question on each quiz step).
   let focusKey: string = step;
-  if (step === "domain") focusKey = `domain-${domainPhase === "loading" ? "idle" : domainPhase}`;
+  if (step === "domain") focusKey = `domain-${domainPhase}`;
   if (step === "quiz") focusKey = quizPhase === "ready" ? `q${index}` : `quiz-${quizPhase}`;
   if (step === "result") focusKey = `result-${scorePhase}`;
   useEffect(() => {
-    if (lastFocusKey.current !== null && lastFocusKey.current !== focusKey) {
+    // Loading must not steal focus; focus moves when the result or error appears.
+    if (lastFocusKey.current !== null && lastFocusKey.current !== focusKey && focusKey !== "domain-loading") {
       headingRef.current?.focus();
     }
     lastFocusKey.current = focusKey;
@@ -166,6 +167,7 @@ export default function CheckPage() {
   }
 
   function restart() {
+    answeredSent.current.clear();
     setAnswers({});
     setIndex(0);
     setScore(null);
