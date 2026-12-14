@@ -28,6 +28,17 @@ from app.services import readiness_funnel, readiness_quiz
 
 router = APIRouter()
 
+
+def require_json_content_type(request: Request) -> None:
+    """415 unless Content-Type is application/json (parameters such as charset are fine).
+
+    Call it first in a handler, so the flag-off 404 dependency still wins. A cross-site
+    form or fetch with text/plain is a "simple" request that skips the CORS preflight."""
+    media_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    if media_type != "application/json":
+        raise HTTPException(status_code=415, detail="Content-Type must be application/json")
+
+
 MAX_ANSWERS = 64
 _NOT_FOUND = "Not Found"
 _BAD_INPUT = "Check your answers and try again."
@@ -147,6 +158,7 @@ async def readiness_questions(request: Request) -> QuestionsResponse:
 async def readiness_score(request: Request) -> ScoreResponse:
     """Score quiz answers. The body is parsed here, after the flag check, so a
     malformed body cannot reveal the route while it is off."""
+    require_json_content_type(request)
     try:
         await request.body()  # cached, so request.json() below does not read again
     except ClientDisconnect:
@@ -197,6 +209,7 @@ async def readiness_event(
 ) -> Response:
     """Count one anonymous funnel step. Only a day, a version and a known step
     name are stored; the body is parsed here, after the flag check."""
+    require_json_content_type(request)
     try:
         await request.body()  # cached, so request.json() below does not read again
     except ClientDisconnect:
