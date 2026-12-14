@@ -81,7 +81,7 @@ class NVDAnalytics:
                     lo, hi = self._SEVERITY_SCORE_RANGES[sev]
                     sev_clauses.append((CVE.cvss_score >= lo) & (CVE.cvss_score <= hi))
                 elif sev == "Unknown":
-                    sev_clauses.append(CVE.cvss_score.is_(None))
+                    sev_clauses.append(CVE.cvss_score.is_(None) | (CVE.cvss_score <= 0))
             if sev_clauses:
                 stmt = stmt.where(or_(*sev_clauses))
 
