@@ -78,6 +78,21 @@ _CONFIDENCE_MESSAGES: dict[str, str] = {
 }
 
 
+# Data-source coverage (how many of KEV / IC3 / NVD have data) -> confidence message.
+_DATA_SOURCE_CONFIDENCE_MESSAGES: dict[str, str] = {
+    "high": "High confidence — KEV, IC3 and NVD data are all available for this summary.",
+    "medium": "Moderate confidence — only two of KEV, IC3 and NVD have data for this summary.",
+    "low": "Low confidence — only one of KEV, IC3 and NVD has data for this summary.",
+}
+
+
+def get_data_source_confidence_message(level: str) -> str:
+    """Map a data-source confidence level (high/medium/low) to a description."""
+    return _DATA_SOURCE_CONFIDENCE_MESSAGES.get(
+        level.lower(), _DATA_SOURCE_CONFIDENCE_MESSAGES["low"]
+    )
+
+
 def get_confidence_message(tier: str) -> str:
     """Map an intake tier to a human-friendly confidence description."""
     return _CONFIDENCE_MESSAGES.get(tier.lower(), _CONFIDENCE_MESSAGES["basic"])
@@ -88,6 +103,7 @@ def get_disclaimer(
     *,
     tier: str = "basic",
     data_sources: list[str] | None = None,
+    data_source_confidence: str | None = None,
 ) -> DisclaimerBlock:
     """Build a contextual disclaimer block.
 
@@ -99,9 +115,15 @@ def get_disclaimer(
         Current assessment intake tier (drives confidence text).
     data_sources:
         List of data source keys used in the analysis (e.g. ``["ic3", "nvd", "kev"]``).
+    data_source_confidence:
+        Data-source coverage level (``high``/``medium``/``low``). When given it
+        replaces the intake-tier confidence text.
     """
     primary = _PRIMARY_TEXT.get(context, _BASE_DISCLAIMER)
-    confidence = get_confidence_message(tier)
+    if data_source_confidence is not None:
+        confidence = get_data_source_confidence_message(data_source_confidence)
+    else:
+        confidence = get_confidence_message(tier)
 
     if data_sources:
         source_labels = _format_sources(data_sources)
