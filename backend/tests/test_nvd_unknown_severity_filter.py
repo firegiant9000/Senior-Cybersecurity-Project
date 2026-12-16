@@ -57,3 +57,13 @@ async def test_analytics_unknown_filter_matches_null_and_zero_only() -> None:
     rows = conn.execute(_compile(db.stmt)).fetchall()
     # Only the Unknown bucket may survive the filter, holding the NULL and 0.0 rows.
     assert rows == [("Unknown", 2)]
+
+
+@pytest.mark.asyncio
+async def test_analytics_buckets_null_and_zero_scores_as_unknown() -> None:
+    db = _CapturingDb()
+    with pytest.raises(RuntimeError, match="captured"):
+        await NVDAnalytics(db).get_severity_distribution()  # type: ignore[arg-type]
+    conn = _conn()
+    rows = dict(conn.execute(_compile(db.stmt)).fetchall())
+    assert rows == {"Unknown": 2, "Low": 2, "Medium": 1, "Critical": 1}
