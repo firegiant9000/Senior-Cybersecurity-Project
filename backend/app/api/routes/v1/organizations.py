@@ -137,8 +137,8 @@ async def get_loss_projection(
 ):
     """Return a projected annual cyber-loss estimate for the current org.
 
-    Uses IC3 avg_loss_per_incident filtered by the org's sector and state,
-    scaled by an employee-range incident-rate factor.
+    Uses the complaint-weighted IC3 average loss (sum of loss over sum of
+    complaints) filtered by the org's sector and state, scaled by an employee-range incident-rate factor.
     """
     try:
         return await LossProjectionService(db).build(org)
