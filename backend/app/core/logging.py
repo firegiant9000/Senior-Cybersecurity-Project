@@ -70,7 +70,7 @@ class JsonFormatter(logging.Formatter):
             if key in _RESERVED_LOG_RECORD_ATTRS or key.startswith("_"):
                 continue
             # A caller's extra must not replace a core field or the bound context ids.
-            if key in payload and payload[key] != value:
+            if key in payload and str(payload[key]) != str(value):
                 key = f"extra_{key}"
             payload[key] = value
 

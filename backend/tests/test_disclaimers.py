@@ -123,3 +123,43 @@ class TestTransparencyNote:
             "Generated from available company-provided information and public threat "
             "intelligence data."
         )
+
+
+class TestDataSourceConfidence:
+    @pytest.mark.parametrize(
+        ('level', 'expected'),
+        [
+            (
+                'high',
+                'High confidence — KEV, IC3 and NVD data are all available for this summary.',
+            ),
+            (
+                'medium',
+                'Moderate confidence — only two of KEV, IC3 and NVD have data for this summary.',
+            ),
+            (
+                'low',
+                'Low confidence — only one of KEV, IC3 and NVD has data for this summary.',
+            ),
+        ],
+    )
+    def test_each_level_has_its_own_text(self, level, expected):
+        block = get_disclaimer(DisclaimerContext.EXECUTIVE_SUMMARY, data_source_confidence=level)
+        assert block.confidence_text == expected
+
+    def test_not_intake_tier_wording(self):
+        for level in ('high', 'medium', 'low'):
+            block = get_disclaimer(
+                DisclaimerContext.EXECUTIVE_SUMMARY, data_source_confidence=level
+            )
+            assert 'profile' not in block.confidence_text
+            assert block.confidence_text != BASIC_MESSAGE
+
+    def test_level_is_case_insensitive(self):
+        a = get_disclaimer(DisclaimerContext.EXECUTIVE_SUMMARY, data_source_confidence='High')
+        b = get_disclaimer(DisclaimerContext.EXECUTIVE_SUMMARY, data_source_confidence='high')
+        assert a.confidence_text == b.confidence_text
+
+    def test_intake_tier_messages_unchanged(self):
+        block = get_disclaimer(DisclaimerContext.FINDINGS, tier='enhanced')
+        assert block.confidence_text == ENHANCED_MESSAGE

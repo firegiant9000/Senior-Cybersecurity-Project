@@ -122,7 +122,7 @@ class ExecutiveSummaryService:
 
         disclaimer_block = get_disclaimer(
             DisclaimerContext.EXECUTIVE_SUMMARY,
-            tier=confidence.lower(),
+            data_source_confidence=confidence.lower(),
             data_sources=["ic3_sector_weights", "kev_vendor_match"],
         )
 
