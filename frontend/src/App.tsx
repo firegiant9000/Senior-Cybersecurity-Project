@@ -30,6 +30,7 @@ import RequirePlatformAdmin from "./components/RequirePlatformAdmin.tsx";
 import AppShell from "./components/shell/AppShell.tsx";
 import DemoBanner from "./components/DemoBanner.tsx";
 import { useAuth } from "./context/AuthContext.tsx";
+import { isPublicReadinessEnabled } from "./config/features.ts";
 
 const TrendsTab = lazy(() => import("./components/tabs/TrendsTab"));
 const PipelineHealthTab = lazy(() => import("./components/tabs/PipelineHealthTab"));
@@ -58,7 +59,7 @@ function App() {
       <Route path="/" element={<RootRoute />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<LoginPage defaultSignUp={true} />} />
-      <Route path="/check" element={<CheckPage />} />
+      {isPublicReadinessEnabled() && <Route path="/check" element={<CheckPage />} />}
       <Route
         element={
           <ProtectedRoute requireOrg={false}>
