@@ -10,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import ClientDisconnect
 
+from app.api.routes.v1.public_readiness import require_json_content_type
 from app.core.config import settings
 from app.core.limiter import limiter
 from app.core.public_readiness import require_public_readiness
@@ -104,6 +105,7 @@ async def public_domain_check(request: Request) -> DomainCheckResponse:
     The body is parsed here, not by FastAPI, so the feature-flag 404 wins over body validation
     and no 422 ever echoes the visitor's input.
     """
+    require_json_content_type(request)
     try:
         await request.body()  # cached, so request.json() below does not read again
     except ClientDisconnect:

@@ -52,6 +52,7 @@ const { stub } = vi.hoisted(() => ({
 
 vi.mock('../pages/LoginPage.tsx', () => stub('login-page'))
 vi.mock('../pages/LandingPage.tsx', () => stub('landing-page'))
+vi.mock('../pages/CheckPage.tsx', () => stub('check-page'))
 vi.mock('../pages/settings/pages.tsx', async () => {
   const React = await import('react')
   const page = (id: string) => () => React.createElement('div', { 'data-testid': id }, id)
@@ -354,6 +355,25 @@ describe('routes', () => {
       signedIn()
       renderApp('/nope')
       expect(await screen.findByTestId('not-found-page')).toBeInTheDocument()
+    })
+
+    describe('/check (public readiness, behind VITE_ENABLE_PUBLIC_READINESS)', () => {
+      afterEach(() => {
+        vi.unstubAllEnvs()
+      })
+
+      it('renders not-found when the flag is off', async () => {
+        vi.stubEnv('VITE_ENABLE_PUBLIC_READINESS', '')
+        renderApp('/check')
+        expect(await screen.findByTestId('not-found-page')).toBeInTheDocument()
+        expect(screen.queryByTestId('check-page')).not.toBeInTheDocument()
+      })
+
+      it('renders the check page when the flag is on', async () => {
+        vi.stubEnv('VITE_ENABLE_PUBLIC_READINESS', 'true')
+        renderApp('/check')
+        expect(await screen.findByTestId('check-page')).toBeInTheDocument()
+      })
     })
 
     it('/org/vendor-alerts while the org is loading shows the loading state, not the screen', async () => {

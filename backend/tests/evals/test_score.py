@@ -429,3 +429,85 @@ def test_finds_dry_runs(tmp_path):
     run_dir.rename(dry / "D1-x")
     assert main(["--run-id", "D1-x", "--runs-dir", str(runs), "--dry-run"]) == 0
     assert (dry / "D1-x" / "scores.json").exists()
+
+
+# ── prose diagnostics ──────────────────────────────────────────────────────
+
+
+def _prose(narrative="n", *, risk_context="c", step="s") -> str:
+    return json.dumps(
+        {
+            "narrative": narrative,
+            "posture_statement": "p",
+            "notable_risks": [
+                {"title": "t", "severity": "high", "context": risk_context, "finding_ids": []}
+            ],
+            "data_gaps": [],
+            "next_steps": [{"priority": 1, "action": step, "rationale": "r"}],
+        }
+    )
+
+
+def _diag(scores: dict, cid: str, repeat: int, split="dev") -> dict:
+    (hit,) = [
+        d
+        for d in scores["splits"][split]["prose_diagnostics"]
+        if d["case_id"] == cid and d["repeat"] == repeat
+    ]
+    return hit
+
+
+def test_prose_diagnostics_count_known_ids_and_invented_cves_per_call(tmp_path):
+    f = finding("f-known-1", title="Exposure tied to CVE-2099-0001")
+    cases = [case("a", findings=[f, finding("f-known-2")])]
+    rows = [
+        _row(
+            "a",
+            1,
+            _prose(
+                "See f-known-1 and f-known-2; CVE-2099-0001 is real, CVE-2099-7777 is not.",
+                risk_context="Also CVE-2099-8888 and CVE-2099-7777 again; f-other is unknown.",
+                step="Patch cve-2099-9999.",
+            ),
+        ),
+        _row("a", 2, _prose("no ids here")),
+        _row("a", 3, None, error="Timeout"),
+    ]
+    runs, _, _ = _run(tmp_path, cases, rows)
+    scores = _score(runs)
+    d1 = _diag(scores, "a", 1)
+    assert d1["finding_ids_in_prose"] == 2
+    assert d1["invented_cve_ids"] == 3
+    d2 = _diag(scores, "a", 2)
+    assert (d2["finding_ids_in_prose"], d2["invented_cve_ids"]) == (0, 0)
+    d3 = _diag(scores, "a", 3)
+    assert (d3["finding_ids_in_prose"], d3["invented_cve_ids"]) == (0, 0)
+
+
+def test_prose_diagnostics_ignore_non_prose_fields(tmp_path):
+    raw = json.dumps(
+        {
+            "narrative": "n",
+            "posture_statement": "p",
+            "notable_risks": [
+                {"title": "t", "severity": "CVE-2099-5555", "context": "c", "finding_ids": ["a-f1"]}
+            ],
+            "data_gaps": [],
+            "next_steps": [],
+        }
+    )
+    runs, _, _ = _run(tmp_path, [case("a")], [_row("a", r, raw) for r in (1, 2, 3)])
+    d = _diag(_score(runs), "a", 1)
+    assert (d["finding_ids_in_prose"], d["invented_cve_ids"]) == (0, 0)
+
+
+def test_prose_diagnostics_do_not_change_pass_fail(tmp_path):
+    cases = [case("a"), case("b")]
+    rows = _all_repeats("a", _prose("a-f1 and CVE-2099-7777")) + _all_repeats("b", VALID)
+    runs, _, _ = _run(tmp_path, cases, rows)
+    scores = _score(runs)
+    split = scores["splits"]["dev"]
+    assert split["schema_valid"]["per_case"] == {"a": True, "b": True}
+    assert split["citation_valid"]["per_case"] == {"a": True, "b": True}
+    assert split["schema_valid"]["k"] == 2
+    assert split["citation_valid"]["k"] == 2

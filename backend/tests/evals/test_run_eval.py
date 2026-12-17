@@ -244,6 +244,72 @@ def test_spend_tally_uses_actual_cost_when_it_exceeds_the_estimate(env, monkeypa
     assert len(calls) == 1
 
 
+def _scripted_gemini(monkeypatch, script):
+    """Fake model call: script is a list of 'ok' / 'err' / 'nousage', one per call."""
+    calls: list[str] = []
+
+    def _raw(prompt):
+        step = script[len(calls)] if len(calls) < len(script) else "ok"
+        calls.append(prompt)
+        if step == "err":
+            raise ConnectionError("simulated outage")
+        response = _fake_response()
+        if step == "nousage":
+            response.usage_metadata = None
+        return response
+
+    monkeypatch.setattr(ai_summary, "_call_gemini_raw", _raw)
+    return calls
+
+
+def _meta(env):
+    return json.loads((env.runs / "D1-test" / "run_meta.json").read_text(encoding="utf-8"))
+
+
+def test_all_successful_calls_complete_unchanged(env, monkeypatch):
+    calls = _scripted_gemini(monkeypatch, [])
+    assert main(_args(env, repeats=4)) == 0
+    assert len(calls) == 12
+    assert _meta(env)["status"] == "completed"
+
+
+def test_five_consecutive_transport_errors_abort_below_the_cap(env, monkeypatch):
+    calls = _scripted_gemini(monkeypatch, ["err"] * 50)
+    assert main(_args(env, repeats=4)) == 3
+    assert len(calls) == 5  # no further calls after the fifth error
+    meta = _meta(env)
+    assert meta["status"] == "aborted_transport_errors"
+    assert meta["calls_made"] == 5
+    # Failed calls are still tallied at the estimate, well below the $1 cap.
+    assert meta["spend_usd"] == pytest.approx(0.005)
+    assert meta["spend_usd"] < 1
+
+
+def test_a_success_resets_the_transport_error_count(env, monkeypatch):
+    script = ["err"] * 4 + ["ok"] + ["err"] * 4
+    calls = _scripted_gemini(monkeypatch, script)
+    assert main(_args(env, repeats=4)) == 0
+    assert len(calls) == 12
+    assert _meta(env)["status"] == "completed"
+
+
+def test_uncertain_billing_still_counts_the_estimate_and_stops_at_the_cap(env, monkeypatch):
+    # Responses without usage may be billed: tally the $0.001 estimate each time.
+    calls = _scripted_gemini(monkeypatch, ["nousage"] * 50)
+    assert main(_args(env, repeats=4, spend="0.0025")) == 3
+    assert len(calls) == 2
+    meta = _meta(env)
+    assert meta["status"] == "aborted_spend_cap"
+    assert meta["spend_usd"] == pytest.approx(0.002)
+
+
+def test_transport_errors_still_hit_the_spend_cap_before_five(env, monkeypatch):
+    calls = _scripted_gemini(monkeypatch, ["err"] * 50)
+    assert main(_args(env, repeats=4, spend="0.0025")) == 3
+    assert len(calls) == 2
+    assert _meta(env)["status"] == "aborted_spend_cap"
+
+
 def test_thinking_tokens_derived_when_the_sdk_does_not_report_them(env, monkeypatch):
     # google-generativeai 0.8.3's UsageMetadata has no thoughts_token_count,
     # but gemini-2.5-flash thinks by default and bills it as output.

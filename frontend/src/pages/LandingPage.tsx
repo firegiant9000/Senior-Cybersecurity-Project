@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import InfoTip from '../components/shared/InfoTip';
 import { getAcronymDefinition } from '../components/shared/InfoTip';
 import { API_BASE_URL } from '../api/fetchWithAuth';
+import { isPublicReadinessEnabled } from '../config/features';
 import './LandingPage.css';
 
 interface PublicStats {
@@ -110,6 +111,9 @@ const LandingPage: React.FC = () => {
         <div className="landing-hero-ctas">
           <Link to="/signup" className="landing-cta-primary">Get Started</Link>
           <Link to="/login" className="landing-cta-secondary">Sign In</Link>
+          {isPublicReadinessEnabled() && (
+            <Link to="/check" className="landing-cta-secondary">Check your readiness</Link>
+          )}
         </div>
       </div>
     </section>

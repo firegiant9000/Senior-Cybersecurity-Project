@@ -54,7 +54,7 @@ async def test_skips_when_lock_held():
 
     assert result == {}
     backfill.assert_not_called()
-    acquire.assert_awaited_once_with(conn, "cpe_backfill")
+    acquire.assert_awaited_once_with(conn, "nvd_backfill")
     release.assert_not_called()
 
 
@@ -82,8 +82,8 @@ async def test_runs_with_configured_limit_and_releases_on_lock_conn():
     assert backfill.await_args.kwargs["limit"] == 250
     assert backfill.await_args.args[0] is db
     # Lock is taken and released on the dedicated connection, never the ORM session.
-    acquire.assert_awaited_once_with(conn, "cpe_backfill")
-    release.assert_awaited_once_with(conn, "cpe_backfill")
+    acquire.assert_awaited_once_with(conn, "nvd_backfill")
+    release.assert_awaited_once_with(conn, "nvd_backfill")
 
 
 @pytest.mark.asyncio
@@ -107,4 +107,4 @@ async def test_releases_on_error():
         await cpe_backfill_job.run_cpe_backfill_sweep()
 
     # Lock must still be released when the backfill blows up.
-    release.assert_awaited_once_with(conn, "cpe_backfill")
+    release.assert_awaited_once_with(conn, "nvd_backfill")

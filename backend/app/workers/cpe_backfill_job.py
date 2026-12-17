@@ -25,7 +25,10 @@ from app.services.ingest_lock import release_or_invalidate, try_acquire_lock
 
 logger = logging.getLogger(__name__)
 
-_LOCK_SOURCE = "cpe_backfill"
+# Shared by every per-CVE NVD backfill job so they never run at once and split
+# NVD's rate limit (5 requests per 30 s without a key).
+NVD_BACKFILL_LOCK = "nvd_backfill"
+_LOCK_SOURCE = NVD_BACKFILL_LOCK
 
 
 async def run_cpe_backfill_sweep(*, trigger: str = "scheduled") -> dict[str, int]:

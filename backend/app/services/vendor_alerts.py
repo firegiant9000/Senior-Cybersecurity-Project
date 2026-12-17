@@ -308,6 +308,8 @@ class VendorAlertService:
                 confidence=float(row.score),
             )
 
+        truly_unmatched = sorted(unmatched_vendor_names - fuzzy_matched_vendor_names)
+
         # ── Combine exact + alias + fuzzy results ────────────────────────────
         # Build unified list of dicts for sorting / pagination. Each row
         # is tagged ``product_specific`` so the UI can flag CVEs that hit
@@ -366,9 +368,7 @@ class VendorAlertService:
                 other_alerts=other,
                 page=page,
                 page_size=page_size,
-                unmatched_vendors=sorted(
-                    all_vendor_names - exact_vendor_names - fuzzy_matched_vendor_names
-                ),
+                unmatched_vendors=truly_unmatched,
                 reason="no_matches",
                 kev_last_ingest_at=await self._last_kev_ingest(),
             )
@@ -414,8 +414,6 @@ class VendorAlertService:
             )
 
         breakdown = _compute_severity_breakdown(combined)
-
-        truly_unmatched = sorted(all_vendor_names - exact_vendor_names - fuzzy_matched_vendor_names)
 
         # Only fetch "other alerts" on page 1 — they're a static informational
         # block, not paginated content.
