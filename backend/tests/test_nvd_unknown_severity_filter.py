@@ -12,9 +12,7 @@ SCORES = [None, 0.0, 0.1, 3.9, 5.0, 9.8]
 
 
 def _compile(element) -> str:  # type: ignore[no-untyped-def]
-    return str(
-        element.compile(dialect=sqlite.dialect(), compile_kwargs={"literal_binds": True})
-    )
+    return str(element.compile(dialect=sqlite.dialect(), compile_kwargs={"literal_binds": True}))
 
 
 def _conn() -> sqlite3.Connection:

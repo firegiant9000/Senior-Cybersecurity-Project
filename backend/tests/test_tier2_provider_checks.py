@@ -226,9 +226,7 @@ async def test_otx_malware_families_are_capped_at_15_in_sorted_order(resolve, ht
 
 
 async def test_shodan_sorts_ports_and_caps_services_at_20(resolve, http, shodan_dns):
-    services = [
-        {"port": 1000 + n, "product": f"prod{n}", "version": f"1.{n}"} for n in range(25)
-    ]
+    services = [{"port": 1000 + n, "product": f"prod{n}", "version": f"1.{n}"} for n in range(25)]
     _respond(
         http,
         200,

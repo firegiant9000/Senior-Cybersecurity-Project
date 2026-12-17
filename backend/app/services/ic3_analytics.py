@@ -16,9 +16,7 @@ def _weighted_avg_loss():
     Matches LossProjectionService; a naive avg() of per-row averages would give
     low-volume rows the same influence as high-volume ones.
     """
-    return func.sum(IC3Incident.loss_amount) / func.nullif(
-        func.sum(IC3Incident.complaint_count), 0
-    )
+    return func.sum(IC3Incident.loss_amount) / func.nullif(func.sum(IC3Incident.complaint_count), 0)
 
 
 class IC3Analytics:

@@ -18,10 +18,7 @@ from app.core.logging import (
 @pytest.fixture(autouse=True)
 def _reset_context():
     """bind_request_context sets context vars; restore them after each test."""
-    tokens = [
-        (var, var.set(""))
-        for var in (request_id_ctx, org_id_ctx, user_id_ctx)
-    ]
+    tokens = [(var, var.set("")) for var in (request_id_ctx, org_id_ctx, user_id_ctx)]
     yield
     for var, token in tokens:
         var.reset(token)

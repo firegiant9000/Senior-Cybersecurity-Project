@@ -203,9 +203,7 @@ def test_compute_severity_breakdown_empty_is_all_zero():
 @pytest.mark.asyncio
 async def test_product_specific_row_replaces_bare_vendor_row():
     bare = _row("CVE-2024-0001", org_product="", kev_product="SharePoint", cvss=8.0)
-    specific = _row(
-        "CVE-2024-0001", org_product="SharePoint", kev_product="sharepoint", cvss=8.0
-    )
+    specific = _row("CVE-2024-0001", org_product="SharePoint", kev_product="sharepoint", cvss=8.0)
     svc, _ = _service(_exact_session([bare, specific], ["Microsoft"]))
 
     result = await svc.get_alerts(org_id=1)
@@ -218,9 +216,7 @@ async def test_product_specific_row_replaces_bare_vendor_row():
 
 @pytest.mark.asyncio
 async def test_bare_row_does_not_replace_product_specific_row():
-    specific = _row(
-        "CVE-2024-0001", org_product="SharePoint", kev_product="SharePoint", cvss=8.0
-    )
+    specific = _row("CVE-2024-0001", org_product="SharePoint", kev_product="SharePoint", cvss=8.0)
     bare = _row("CVE-2024-0001", org_product="", kev_product="SharePoint", cvss=8.0)
     svc, _ = _service(_exact_session([specific, bare], ["Microsoft"]))
 
@@ -292,8 +288,7 @@ async def test_sort_product_specific_then_cvss_desc_then_due_date_nulls_last():
 
 def _five_rows():
     return [
-        _row(f"CVE-2024-000{n}", cvss=float(n), severity="High", due_date=None)
-        for n in range(1, 6)
+        _row(f"CVE-2024-000{n}", cvss=float(n), severity="High", due_date=None) for n in range(1, 6)
     ]
 
 

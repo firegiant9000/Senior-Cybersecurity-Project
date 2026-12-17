@@ -19,7 +19,7 @@ def _rows(header: list[str], values: dict[str, str]) -> list[list[str]]:
 async def _run(monkeypatch: pytest.MonkeyPatch, income_overrides: dict[str, str]) -> AsyncMock:
     monkeypatch.setattr(get_settings(), "CENSUS_API_KEY", "")
     cbp = _rows(["ESTAB", "NAME", "state"], {})
-    income = _rows(["B19013_001E", "NAME", "state"], {f: "60000" for f in _FIPS})
+    income = _rows(["B19013_001E", "NAME", "state"], dict.fromkeys(_FIPS, "60000"))
     for fips, value in income_overrides.items():
         income[1 + _FIPS.index(fips)][0] = value
     monkeypatch.setattr(econ, "get_json_capped", AsyncMock(side_effect=[cbp, income]))

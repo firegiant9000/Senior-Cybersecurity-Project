@@ -17,7 +17,7 @@ from app.services.assessment_readiness import _NEXT_STEP_MAP, evaluate_readiness
 _PATCH_TARGET = "app.services.assessment_intake.evaluate_intake"
 
 
-def _req(key: str, met: bool) -> TierRequirement:
+def _req(key: str, *, met: bool) -> TierRequirement:
     return TierRequirement(key=key, label=f"label-{key}", met=met, detail=f"detail-{key}")
 
 
@@ -32,9 +32,7 @@ def _tier(tier: AssessmentTier, reqs: list[TierRequirement]) -> TierDefinition:
     )
 
 
-def _intake(
-    current: AssessmentTier, tiers: list[TierDefinition]
-) -> AssessmentIntakeResponse:
+def _intake(current: AssessmentTier, tiers: list[TierDefinition]) -> AssessmentIntakeResponse:
     return AssessmentIntakeResponse(
         current_tier=current,
         tiers=tiers,
@@ -69,9 +67,9 @@ async def test_duplicate_keys_across_tiers_appear_once():
     intake = _intake(
         AssessmentTier.ENHANCED,
         [
-            _tier(AssessmentTier.BASIC, [_req("name", True), _req("vendors", True)]),
-            _tier(AssessmentTier.ENHANCED, [_req("vendors", True), _req("revenue", False)]),
-            _tier(AssessmentTier.COMPREHENSIVE, [_req("revenue", False)]),
+            _tier(AssessmentTier.BASIC, [_req("name", met=True), _req("vendors", met=True)]),
+            _tier(AssessmentTier.ENHANCED, [_req("vendors", met=True), _req("revenue", met=False)]),
+            _tier(AssessmentTier.COMPREHENSIVE, [_req("revenue", met=False)]),
         ],
     )
     result = await _run(intake)
@@ -83,9 +81,9 @@ async def test_only_basic_items_are_required_and_first_occurrence_wins():
     intake = _intake(
         AssessmentTier.ENHANCED,
         [
-            _tier(AssessmentTier.BASIC, [_req("name", True)]),
-            _tier(AssessmentTier.ENHANCED, [_req("name", True), _req("vendors", True)]),
-            _tier(AssessmentTier.COMPREHENSIVE, [_req("uploads", False)]),
+            _tier(AssessmentTier.BASIC, [_req("name", met=True)]),
+            _tier(AssessmentTier.ENHANCED, [_req("name", met=True), _req("vendors", met=True)]),
+            _tier(AssessmentTier.COMPREHENSIVE, [_req("uploads", met=False)]),
         ],
     )
     result = await _run(intake)
@@ -98,8 +96,10 @@ async def test_is_ready_true_when_all_basic_met_even_if_optional_unmet():
     intake = _intake(
         AssessmentTier.BASIC,
         [
-            _tier(AssessmentTier.BASIC, [_req("name", True), _req("identity_signal", True)]),
-            _tier(AssessmentTier.ENHANCED, [_req("vendors", False)]),
+            _tier(
+                AssessmentTier.BASIC, [_req("name", met=True), _req("identity_signal", met=True)]
+            ),
+            _tier(AssessmentTier.ENHANCED, [_req("vendors", met=False)]),
         ],
     )
     result = await _run(intake)
@@ -111,8 +111,10 @@ async def test_is_ready_false_when_any_basic_unmet():
     intake = _intake(
         AssessmentTier.INCOMPLETE,
         [
-            _tier(AssessmentTier.BASIC, [_req("name", True), _req("identity_signal", False)]),
-            _tier(AssessmentTier.ENHANCED, [_req("vendors", True)]),
+            _tier(
+                AssessmentTier.BASIC, [_req("name", met=True), _req("identity_signal", met=False)]
+            ),
+            _tier(AssessmentTier.ENHANCED, [_req("vendors", met=True)]),
         ],
     )
     result = await _run(intake)
@@ -124,8 +126,8 @@ async def test_readiness_pct_is_rounded_done_over_total():
     intake = _intake(
         AssessmentTier.BASIC,
         [
-            _tier(AssessmentTier.BASIC, [_req("name", True)]),
-            _tier(AssessmentTier.ENHANCED, [_req("vendors", True), _req("domains", False)]),
+            _tier(AssessmentTier.BASIC, [_req("name", met=True)]),
+            _tier(AssessmentTier.ENHANCED, [_req("vendors", met=True), _req("domains", met=False)]),
         ],
     )
     result = await _run(intake)
@@ -145,7 +147,7 @@ async def test_readiness_pct_zero_with_no_items():
 async def test_no_basic_items_is_ready():
     intake = _intake(
         AssessmentTier.ENHANCED,
-        [_tier(AssessmentTier.ENHANCED, [_req("vendors", False)])],
+        [_tier(AssessmentTier.ENHANCED, [_req("vendors", met=False)])],
     )
     result = await _run(intake)
     assert result.is_ready is True
@@ -158,11 +160,15 @@ async def test_next_steps_only_unmet_mapped_in_order_skipping_unmapped():
         [
             _tier(
                 AssessmentTier.BASIC,
-                [_req("name", True), _req("industry", False), _req("not_mapped", False)],
+                [
+                    _req("name", met=True),
+                    _req("industry", met=False),
+                    _req("not_mapped", met=False),
+                ],
             ),
             _tier(
                 AssessmentTier.ENHANCED,
-                [_req("vendors", False), _req("domains", True), _req("revenue", False)],
+                [_req("vendors", met=False), _req("domains", met=True), _req("revenue", met=False)],
             ),
         ],
     )

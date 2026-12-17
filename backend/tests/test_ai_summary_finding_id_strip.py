@@ -50,7 +50,9 @@ def test_finding_ids_and_other_fields_untouched():
 
 
 def test_multiple_ids_in_one_field():
-    out = _strip_finding_ids(_summary(rationale=f"A (Finding {FID}) and B (Finding aaaaaaaaaaaa) end"))
+    out = _strip_finding_ids(
+        _summary(rationale=f"A (Finding {FID}) and B (Finding aaaaaaaaaaaa) end")
+    )
     assert out.next_steps[0].rationale == "A and B end"
 
 
