@@ -81,13 +81,26 @@ async def run_nvd_severity_backfill_sweep(*, trigger: str = "scheduled") -> dict
                 max_published_date=datetime.now(UTC).date(),
             )
             logger.info("NVD severity backfill complete", extra={"trigger": trigger, **result})
-            if result.get("missing_upstream", 0) > 0:
+            # Count from the table, not the backfill's counters: a 404, an
+            # unknown label and a still-missing severity all leave the row here.
+            unfilled = (
+                await db.execute(
+                    select(func.count())
+                    .select_from(CVE)
+                    .where(
+                        CVE.cve_id.in_(cve_ids),
+                        CVE.cvss_score.is_not(None),
+                        CVE.severity.is_(None),
+                    )
+                )
+            ).scalar_one()
+            if unfilled:
                 logger.warning(
                     "NVD severity backfill: %d rows NVD could not fill; they are retried nightly",
-                    result["missing_upstream"],
+                    unfilled,
                     extra={"trigger": trigger},
                 )
-            return result
+            return {**result, "unfilled": unfilled}
         except Exception:
             logger.exception("NVD severity backfill failed", extra={"trigger": trigger})
             raise

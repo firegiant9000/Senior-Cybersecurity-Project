@@ -18,11 +18,14 @@ from app.workers import nvd_severity_backfill_job as job
 _LOCK = "nvd_backfill"
 
 
-def _fake_session_factory(selected_ids: list[str]):
-    result = MagicMock()
-    result.scalars.return_value.all.return_value = selected_ids
+def _fake_session_factory(selected_ids: list[str], unfilled: int = 0):
+    """First execute = the selection, second = the post-run unfilled count."""
+    selection = MagicMock()
+    selection.scalars.return_value.all.return_value = selected_ids
+    count = MagicMock()
+    count.scalar_one.return_value = unfilled
     db = MagicMock()
-    db.execute = AsyncMock(return_value=result)
+    db.execute = AsyncMock(side_effect=[selection, count])
 
     @asynccontextmanager
     async def _factory():
@@ -99,11 +102,11 @@ async def test_selects_score_without_severity_and_passes_ids_and_cap():
     with p[0], p[1], p[2], p[3] as release, p[4] as backfill, p[5]:
         result = await job.run_nvd_severity_backfill_sweep(trigger="manual")
 
-    assert result == counts
+    assert result == {**counts, "unfilled": 0}
     sql = str(
-        db.execute.await_args.args[0].compile(
-            dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}
-        )
+        db.execute.await_args_list[0]
+        .args[0]
+        .compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True})
     )
     assert "cves.cvss_score IS NOT NULL" in sql
     assert "cves.severity IS NULL" in sql
@@ -146,26 +149,52 @@ async def test_without_api_key_caps_run_at_100():
         await job.run_nvd_severity_backfill_sweep()
 
     sql = str(
-        db.execute.await_args.args[0].compile(
-            dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}
-        )
+        db.execute.await_args_list[0]
+        .args[0]
+        .compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True})
     )
     assert "LIMIT 100" in sql
     assert backfill.await_args.kwargs["limit"] == 100
 
 
 @pytest.mark.asyncio
-async def test_warns_when_nvd_cannot_fill_rows(caplog):
-    factory, _db = _fake_session_factory(["CVE-2010-0001"])
+async def test_warns_on_unfilled_rows_even_when_backfill_reports_unchanged(caplog):
+    # An unknown severity label comes back "unchanged", not "missing_upstream";
+    # the warning must come from the table count, not the backfill's counters.
+    ids = ["CVE-2010-0001", "CVE-2010-0002"]
+    factory, db = _fake_session_factory(ids, unfilled=1)
     engine, _conn = _fake_engine()
-    counts = {"checked": 1, "updated": 0, "unchanged": 0, "missing_upstream": 1}
+    counts = {"checked": 2, "updated": 1, "unchanged": 1, "missing_upstream": 0}
+    p = _patches(factory, engine, backfill=AsyncMock(return_value=counts))
+    with p[0], p[1], p[2], p[3], p[4], p[5], caplog.at_level("WARNING"):
+        result = await job.run_nvd_severity_backfill_sweep()
+
+    assert result["unfilled"] == 1
+    assert any(
+        r.levelname == "WARNING" and "1 rows NVD could not fill" in r.getMessage()
+        for r in caplog.records
+    )
+    count_sql = str(
+        db.execute.await_args_list[1]
+        .args[0]
+        .compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True})
+    )
+    assert "count(*)" in count_sql
+    assert "'CVE-2010-0001'" in count_sql and "'CVE-2010-0002'" in count_sql
+    assert "cves.cvss_score IS NOT NULL" in count_sql
+    assert "cves.severity IS NULL" in count_sql
+
+
+@pytest.mark.asyncio
+async def test_no_warning_when_every_row_filled(caplog):
+    factory, _db = _fake_session_factory(["CVE-2010-0001"], unfilled=0)
+    engine, _conn = _fake_engine()
+    counts = {"checked": 1, "updated": 1, "unchanged": 0, "missing_upstream": 0}
     p = _patches(factory, engine, backfill=AsyncMock(return_value=counts))
     with p[0], p[1], p[2], p[3], p[4], p[5], caplog.at_level("WARNING"):
         await job.run_nvd_severity_backfill_sweep()
 
-    assert any(
-        r.levelname == "WARNING" and "could not fill" in r.getMessage() for r in caplog.records
-    )
+    assert not any(r.levelname == "WARNING" for r in caplog.records)
 
 
 @pytest.mark.asyncio
