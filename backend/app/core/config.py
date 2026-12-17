@@ -163,6 +163,10 @@ class Settings(BaseSettings):  # type: ignore[reportGeneralTypeIssues]
     # load (each CVE = one rate-limited request) so the existing corpus is
     # backfilled incrementally over successive runs rather than in one burst.
     NVD_CPE_BACKFILL_MAX_PER_RUN: int = 500
+    # Max CVEs the severity backfill re-fetches per run (rows stored with a score
+    # but no severity by the pre-fix v2 parser). 200 x 1.2 s = 4 min with a key;
+    # without a key the job caps itself at 100 (10 min).
+    NVD_SEVERITY_BACKFILL_MAX_PER_RUN: int = 200
     CENSUS_API_KEY: str = ""
     BEA_API_KEY: str = ""
 
@@ -193,7 +197,8 @@ class Settings(BaseSettings):  # type: ignore[reportGeneralTypeIssues]
     # Schedules are code defaults on purpose, so production refreshes itself without
     # per-environment config. Env overrides still work; an empty value disables a job.
     # Nightly order: NVD 01:00, KEV 01:15, EPSS 02:00 (after NVD so scores cover the
-    # freshest CVE set), matcher 02:30, CPE backfill 04:00, retention 05:00.
+    # freshest CVE set), matcher 02:30, severity backfill 03:30, CPE backfill 04:00,
+    # retention 05:00.
     # Economics runs daily at 03:00 UTC so a missed or failed run heals within 24 h
     # (Census ACS itself updates annually; the daily run is cheap and idempotent).
     INGEST_SCHEDULE_NVD: str = "0 1 * * *"
@@ -210,6 +215,11 @@ class Settings(BaseSettings):  # type: ignore[reportGeneralTypeIssues]
     # the nightly NVD window; the TTL skip makes it converge then no-op. Empty
     # disables it (the inline persist-on-ingest still covers new CVEs).
     NVD_CPE_BACKFILL_SCHEDULE: str = "0 4 * * *"
+    # Re-fetches CVEs stored with a score but NULL severity (v2-only rows from
+    # before the v2 baseSeverity fix) that fall outside the nightly NVD window.
+    # The set shrinks as rows are fixed; rows NVD cannot fill stay and are retried
+    # (logged at WARNING). Shares a lock with the CPE backfill. Empty disables.
+    NVD_SEVERITY_BACKFILL_SCHEDULE: str = "30 3 * * *"
     # Month 4 Phase 7: retention sweep. Ages out scan history past the time window
     # (with a per-org safety ceiling), ages out audit_log rows past the 365-day
     # window, and purges expired replay nonces. Runs after the nightly matcher

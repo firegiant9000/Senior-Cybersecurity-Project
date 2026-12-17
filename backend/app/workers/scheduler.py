@@ -191,6 +191,33 @@ def init_scheduler() -> None:  # noqa: C901 — flat per-source registration loo
             registered.append(f"cpe_backfill ({backfill_cron})")
             logger.info("Scheduled CPE backfill registered @ %s", backfill_cron)
 
+    # Severity backfill for score-without-severity CVEs outside the nightly NVD
+    # window. Bounded per run; the selection empties as rows are fixed.
+    severity_cron = settings.NVD_SEVERITY_BACKFILL_SCHEDULE
+    if severity_cron:
+        try:
+            severity_trigger = CronTrigger.from_crontab(severity_cron, timezone="UTC")
+        except (ValueError, TypeError) as exc:
+            logger.error(
+                "Invalid NVD_SEVERITY_BACKFILL_SCHEDULE cron (%r): %s — severity backfill "
+                "not scheduled",
+                severity_cron,
+                exc,
+            )
+        else:
+            from app.workers.nvd_severity_backfill_job import run_nvd_severity_backfill_sweep
+
+            scheduler.add_job(
+                run_nvd_severity_backfill_sweep,
+                trigger=severity_trigger,
+                id="nvd_severity_backfill",
+                replace_existing=True,
+                misfire_grace_time=300,
+                coalesce=True,
+            )
+            registered.append(f"nvd_severity_backfill ({severity_cron})")
+            logger.info("Scheduled NVD severity backfill registered @ %s", severity_cron)
+
     # Month 4 Phase 7: retention sweep (prune scan history + age out audit log).
     # Separate job function from the ingestors; runs after the matcher sweep so it
     # never prunes a scan_run mid-recompute.
