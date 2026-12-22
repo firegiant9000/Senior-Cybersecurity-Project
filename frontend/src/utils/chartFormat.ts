@@ -1,9 +1,4 @@
-export function fmtMoney(v: number): string {
-  if (v >= 1_000_000_000) return `$${(v / 1_000_000_000).toFixed(1)}B`;
-  if (v >= 1_000_000) return `$${(v / 1_000_000).toFixed(1)}M`;
-  if (v >= 1_000) return `$${Math.round(v / 1_000)}k`;
-  return `$${v}`;
-}
+export { fmtLoss as fmtMoney } from './fmtLoss';
 
 export function truncate(str: string, max = 22): string {
   return str.length > max ? str.slice(0, max) + '…' : str;

@@ -17,19 +17,23 @@ const SENSITIVE_KEY_PATTERNS = [
 ]
 const REDACTED = '[redacted]'
 
-function scrub<T>(value: T, seen = new WeakSet<object>()): T {
+function scrub<T>(value: T, seen = new WeakMap<object, unknown>()): T {
   if (value === null || value === undefined) return value
   if (typeof value === 'string') {
     return value.replace(EMAIL_RE, REDACTED) as unknown as T
   }
   if (typeof value !== 'object') return value
-  if (seen.has(value as object)) return value
-  seen.add(value as object)
+  // Return the already scrubbed copy, never the raw input (also stops true cycles).
+  if (seen.has(value as object)) return seen.get(value as object) as T
 
   if (Array.isArray(value)) {
-    return value.map((v) => scrub(v, seen)) as unknown as T
+    const arr: unknown[] = []
+    seen.set(value as object, arr)
+    for (const v of value) arr.push(scrub(v, seen))
+    return arr as unknown as T
   }
   const out: Record<string, unknown> = {}
+  seen.set(value as object, out)
   for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
     const lc = k.toLowerCase()
     if (SENSITIVE_KEY_PATTERNS.some((p) => lc.includes(p))) {

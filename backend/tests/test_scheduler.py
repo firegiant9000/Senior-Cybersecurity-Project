@@ -254,6 +254,7 @@ def test_ingest_jobs_have_one_hour_misfire_grace(mock_scheduler):
         mock_settings.INGEST_CATCHUP_SCHEDULE = ""
         mock_settings.MATCHER_SCHEDULE = "30 2 * * *"
         mock_settings.NVD_CPE_BACKFILL_SCHEDULE = "0 4 * * *"
+        mock_settings.NVD_SEVERITY_BACKFILL_SCHEDULE = "30 3 * * *"
         mock_settings.RETENTION_SWEEP_SCHEDULE = "0 5 * * *"
         init_scheduler()
 
@@ -263,3 +264,35 @@ def test_ingest_jobs_have_one_hour_misfire_grace(mock_scheduler):
     }
     assert all(grace[j] == 3600 for j in grace if j.startswith("ingest_"))
     assert grace["matcher_sweep"] == grace["cpe_backfill"] == grace["retention_sweep"] == 300
+    assert grace["nvd_severity_backfill"] == 300
+
+
+def _severity_jobs(mock_scheduler, schedule):
+    empty = {"nvd": "", "cisa_kev": "", "ic3": "", "economics": "", "epss": ""}
+    with (
+        patch("app.workers.scheduler.settings") as mock_settings,
+        patch("app.workers.scheduler.source_cron_exprs", return_value=empty),
+    ):
+        mock_settings.SCHEDULER_ENABLED = True
+        mock_settings.INGEST_CATCHUP_SCHEDULE = ""
+        mock_settings.MATCHER_SCHEDULE = ""
+        mock_settings.NVD_CPE_BACKFILL_SCHEDULE = ""
+        mock_settings.RETENTION_SWEEP_SCHEDULE = ""
+        mock_settings.NVD_SEVERITY_BACKFILL_SCHEDULE = schedule
+        init_scheduler()
+    return {c.kwargs["id"]: c.kwargs for c in mock_scheduler.add_job.call_args_list}
+
+
+def test_severity_backfill_default_runs_between_nvd_and_cpe_backfill(mock_scheduler):
+    default = Settings.model_fields["NVD_SEVERITY_BACKFILL_SCHEDULE"].default
+    jobs = _severity_jobs(mock_scheduler, default)
+    assert set(jobs) == {"nvd_severity_backfill"}
+    t0 = datetime(2026, 1, 1, 0, 0, tzinfo=UTC)
+    fire = jobs["nvd_severity_backfill"]["trigger"].get_next_fire_time(None, t0)
+    assert (fire.hour, fire.minute) == (3, 30)
+    assert jobs["nvd_severity_backfill"]["coalesce"] is True
+
+
+def test_severity_backfill_empty_or_invalid_cron_not_registered(mock_scheduler):
+    assert _severity_jobs(mock_scheduler, "") == {}
+    assert _severity_jobs(mock_scheduler, "not-a-cron") == {}

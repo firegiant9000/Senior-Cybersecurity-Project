@@ -56,7 +56,7 @@ def _normalize_cisa_kev(item: dict) -> tuple[str, str, str, date | None] | None:
     """
     try:
         # Extract raw values
-        cve_id = item.get("cveID", "").strip()
+        cve_id = (item.get("cveID") or "").strip()
         vendor = (item.get("vendorProject") or "").strip()
         product = (item.get("product") or "").strip()
         # API provides both dateAdded and dueDate; the dashboard column is

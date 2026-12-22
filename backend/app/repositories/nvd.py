@@ -79,7 +79,7 @@ def _build_severity_clause(severity: str):  # type: ignore[no-untyped-def]
             lo, hi = _SEVERITY_SCORE_RANGES[sev]
             clauses.append((CVE.cvss_score >= lo) & (CVE.cvss_score <= hi))
         elif sev == "Unknown":
-            clauses.append(CVE.cvss_score.is_(None))
+            clauses.append(CVE.cvss_score.is_(None) | (CVE.cvss_score <= 0))
     return or_(*clauses) if clauses else None
 
 

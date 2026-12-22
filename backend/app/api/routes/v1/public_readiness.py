@@ -2,8 +2,10 @@
 
 Unauthenticated. Off unless ENABLE_PUBLIC_READINESS is on, and the question
 routes 404 while the question file is absent. The only thing stored is an
-anonymous per-day count per (version, step) from the events route; nothing about
-a visitor is stored or logged: no answers, no request body.
+anonymous per-day count per (version, step) from the events route. Answers and
+request bodies are neither stored nor logged. The client IP is handled as on every
+request: it appears in request logs and keys the rate limiter (see
+docs/security/privacy.md).
 """
 
 from datetime import UTC, datetime
@@ -25,6 +27,17 @@ from app.repositories.readiness_funnel import (
 from app.services import readiness_funnel, readiness_quiz
 
 router = APIRouter()
+
+
+def require_json_content_type(request: Request) -> None:
+    """415 unless Content-Type is application/json (parameters such as charset are fine).
+
+    Call it first in a handler, so the flag-off 404 dependency still wins. A cross-site
+    form or fetch with text/plain is a "simple" request that skips the CORS preflight."""
+    media_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    if media_type != "application/json":
+        raise HTTPException(status_code=415, detail="Content-Type must be application/json")
+
 
 MAX_ANSWERS = 64
 _NOT_FOUND = "Not Found"
@@ -145,6 +158,7 @@ async def readiness_questions(request: Request) -> QuestionsResponse:
 async def readiness_score(request: Request) -> ScoreResponse:
     """Score quiz answers. The body is parsed here, after the flag check, so a
     malformed body cannot reveal the route while it is off."""
+    require_json_content_type(request)
     try:
         await request.body()  # cached, so request.json() below does not read again
     except ClientDisconnect:
@@ -195,6 +209,7 @@ async def readiness_event(
 ) -> Response:
     """Count one anonymous funnel step. Only a day, a version and a known step
     name are stored; the body is parsed here, after the flag check."""
+    require_json_content_type(request)
     try:
         await request.body()  # cached, so request.json() below does not read again
     except ClientDisconnect:

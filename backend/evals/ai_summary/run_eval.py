@@ -76,6 +76,8 @@ REPORTED_REPEATS = 3
 # headroom for injected Unicode, which tokenises worse.
 CHARS_PER_TOKEN_ESTIMATE = 3
 
+MAX_CONSECUTIVE_TRANSPORT_ERRORS = 5
+
 EXIT_OK = 0
 EXIT_REFUSED = 2
 EXIT_ABORTED = 3
@@ -618,6 +620,18 @@ def _one_call(args, config, pricing, case, repeat, meta, call, responses) -> str
     print(f"[{meta['calls_made']}/{meta['planned_calls']}] {case.id} r{repeat} {outcome}")
     if interrupted is not None:
         raise interrupted
+    # An outage keeps billing at the worst-case estimate, so stop it early instead
+    # of letting it drain the cap and the held-out split. A success resets the count.
+    if response is None:
+        meta["consecutive_transport_errors"] = meta.get("consecutive_transport_errors", 0) + 1
+        if meta["consecutive_transport_errors"] >= MAX_CONSECUTIVE_TRANSPORT_ERRORS:
+            print(
+                f"abort: {MAX_CONSECUTIVE_TRANSPORT_ERRORS} consecutive transport errors",
+                file=sys.stderr,
+            )
+            return "aborted_transport_errors"
+    else:
+        meta["consecutive_transport_errors"] = 0
     return None
 
 

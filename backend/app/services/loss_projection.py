@@ -134,8 +134,8 @@ class LossProjectionService:
     ) -> tuple[float | None, int | None, int | None, int | None, str]:
         """Return (avg_loss, complaint_count, year_min, year_max, confidence).
 
-        Averages avg_loss_per_incident over the most recent 3 IC3 years that
-        match the given sector/state filters.
+        Complaint-weighted average loss (sum(loss) / sum(complaints)) over the
+        most recent 3 IC3 years that match the given sector/state filters.
         """
         # Find the three most recent years available for this filter combo.
         year_stmt = select(IC3Incident.year).distinct().order_by(IC3Incident.year.desc()).limit(3)

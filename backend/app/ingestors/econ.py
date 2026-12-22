@@ -209,9 +209,11 @@ async def ingest_region_economics_from_census(db: AsyncSession) -> None:  # noqa
                 try:
                     income_raw = str(row[0]).replace(",", "").strip()
                     fips = str(row[-1]).zfill(2)
-                    income_by_fips[fips] = (
-                        float(income_raw) if income_raw.lower() != "null" else 50_000.0
-                    )
+                    income = float(income_raw) if income_raw.lower() != "null" else 50_000.0
+                    if income < 0:
+                        # ACS uses negative sentinels (e.g. -666666666) for "not available".
+                        continue
+                    income_by_fips[fips] = income
                 except (TypeError, ValueError, IndexError):
                     continue
 

@@ -68,6 +68,8 @@ export function useTrendsData(): UseTrendsResult {
 
     settled(fetchTemporalTrends(controller.signal, selectedAttackType, selectedSector, yearFrom, yearTo))
       .then(r => {
+        // A superseded request can still resolve; it must not touch the newer one's state.
+        if (controller.signal.aborted) return
         if (r.status === 'fulfilled') {
           trackProgress('Trends data')
           setTrends(r.value.items)
@@ -79,7 +81,7 @@ export function useTrendsData(): UseTrendsResult {
           setTrends([])
         }
       })
-      .finally(() => setLoading(false))
+      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
 
     return () => controller.abort()
   }, [selectedAttackType, selectedSector, yearFrom, yearTo, refreshKey])

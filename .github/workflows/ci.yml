@@ -234,6 +234,8 @@ jobs:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           projectId: hacker-tracker-75f91
+          # `latest` became v16, which refuses Node 20; same pin as preview-cleanup.yml.
+          firebaseToolsVersion: 15.20.0
 
   # ─── Deployment jobs (only on push to main, after tests pass) ─────────────
 
@@ -335,6 +337,8 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           channelId: live
           projectId: hacker-tracker-75f91
+          # `latest` became v16, which refuses Node 20; same pin as preview-cleanup.yml.
+          firebaseToolsVersion: 15.20.0
 
   deploy-backend:
     name: Deploy Backend to Render
