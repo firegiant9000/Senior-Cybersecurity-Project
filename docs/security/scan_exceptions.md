@@ -19,3 +19,4 @@ Findings from security scanners that are knowingly left unfixed. Every entry has
 
 | ID | Scanner | Package / location | Reason | Compensating control | Added | Expires |
 | --- | --- | --- | --- | --- | --- | --- |
+| CVE-2026-137940 | pip-audit | pillow 13.0.0 (backend/requirements.txt, transitive via pdfplumber) | Integer overflow in ImageMath (GHSA-rr9w-vmjp-9cg9); pip-audit lists no fixed version | Nothing in backend/app imports PIL or pdfplumber; the only user is the manual script backend/scripts/ingest_ic3_enhanced.py, which parses the FBI IC3 report and never calls ImageMath. Upgrade when a fixed version is published | 2026-12-22 | 2027-01-21 |
